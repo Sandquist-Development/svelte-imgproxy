@@ -2,8 +2,8 @@
 	import { ImgproxyImage, buildImgproxyUrl, configureImgproxy } from '../lib/index.js';
 
 	configureImgproxy({
-		baseUrl: 'https://images.sandquist.se',
-		project: 'blog'
+		baseUrl: 'https://images.example.com',
+		basePath: 'blog'
 	});
 
 	const exampleUrl = buildImgproxyUrl({ source: 'blog/test.jpg', width: 640 });

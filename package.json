@@ -1,14 +1,30 @@
 {
-	"name": "svelte-imgproxy",
-	"version": "0.0.1",
-	"description": "Svelte 5 imgproxy image component and URL helpers.",
+	"name": "@sandquist-group/svelte-imgproxy",
+	"version": "0.1.0",
+	"description": "Responsive Svelte 5 image component and URL helpers for imgproxy.",
+	"author": "Sandquist Group",
 	"license": "MIT",
+	"repository": {
+		"type": "git",
+		"url": "git+https://github.com/Sandquist-Development/svelte-imgproxy.git"
+	},
+	"bugs": {
+		"url": "https://github.com/Sandquist-Development/svelte-imgproxy/issues"
+	},
+	"homepage": "https://github.com/Sandquist-Development/svelte-imgproxy#readme",
+	"publishConfig": {
+		"access": "public"
+	},
+	"engines": {
+		"node": ">=20"
+	},
 	"scripts": {
 		"dev": "vite dev",
 		"build": "vite build && npm run prepack",
 		"preview": "vite preview",
 		"prepare": "svelte-kit sync || echo ''",
 		"prepack": "svelte-kit sync && svelte-package && publint",
+		"prepublishOnly": "pnpm run check && pnpm run build",
 		"check": "svelte-kit sync && svelte-check --tsconfig ./tsconfig.json",
 		"check:watch": "svelte-kit sync && svelte-check --tsconfig ./tsconfig.json --watch"
 	},
@@ -47,6 +63,8 @@
 		"svelte",
 		"sveltekit",
 		"imgproxy",
-		"image-optimization"
+		"image-optimization",
+		"responsive-images",
+		"image-component"
 	]
 }

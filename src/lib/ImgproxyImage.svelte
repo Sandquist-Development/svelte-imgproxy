@@ -3,23 +3,28 @@
 	import {
 		buildImgproxySrcset,
 		buildImgproxyUrl,
-		getImgproxyConfig,
+		getImgproxyConfigContext,
 		pickFallbackWidth,
+		resolveImgproxyConfig,
 		resolveImgproxySource
 	} from './imgproxy.js';
+	import type { ImgproxyConfigOverride } from './imgproxy.js';
 
 	type Props = Omit<HTMLImgAttributes, 'src' | 'srcset' | 'sizes'> & {
-		/** Image filename/key. Uses configured project by default, e.g. `hero.jpg` -> `blog/hero.jpg`. */
+		/** Image filename/key. Uses configured basePath by default, e.g. `hero.jpg` -> `blog/hero.jpg`. */
 		image?: string;
 
-		/** Dynamic source/key. Relative values can use configured project; absolute URLs are encoded for /plain/. */
+		/** Dynamic source/key. Relative values can use configured basePath; absolute URLs are encoded for /plain/. */
 		url?: string;
 
-		/** Full object key, used as-is without adding the configured project. */
+		/** Full object key, used as-is without adding the configured basePath. */
 		objectKey?: string;
 
-		/** Per-image project override. */
-		project?: string;
+		/** Per-image base path override. */
+		basePath?: string;
+
+		/** Set false to bypass the configured or supplied basePath. */
+		useBasePath?: boolean;
 
 		/** Required accessible alt text. */
 		alt: string;
@@ -45,6 +50,9 @@
 		/** Override configured imgproxy base URL. */
 		baseUrl?: string;
 
+		/** Per-component configuration; recommended when server-rendering. */
+		config?: ImgproxyConfigOverride;
+
 		/** Override configured signature segment. */
 		signature?: string;
 
@@ -56,7 +64,8 @@
 		image,
 		url,
 		objectKey,
-		project,
+		basePath,
+		useBasePath,
 		alt,
 		widths,
 		fallbackWidth,
@@ -65,6 +74,7 @@
 		cacheBuster,
 		processingOptions,
 		baseUrl,
+		config: configOverride,
 		signature,
 		sizes,
 		class: className,
@@ -73,20 +83,21 @@
 		...rest
 	}: Props = $props();
 
-	const cfg = $derived(getImgproxyConfig());
+	const getProviderConfig = getImgproxyConfigContext();
+	const cfg = $derived(resolveImgproxyConfig({ ...getProviderConfig?.(), ...configOverride }));
 	const resolvedWidths = $derived(widths ?? cfg.widths ?? [320, 640, 960, 1280, 1920]);
 	const resolvedSizes = $derived(sizes ?? cfg.sizes ?? '(max-width: 1280px) 100vw, 1280px');
-	const source = $derived(resolveImgproxySource({ image, url, objectKey, project }));
+	const source = $derived(resolveImgproxySource({ image, url, objectKey, basePath, useBasePath }, cfg));
 	const resolvedFallbackWidth = $derived(pickFallbackWidth(resolvedWidths, fallbackWidth));
 
 	const src = $derived(
 		buildImgproxyUrl({
 			source,
 			width: resolvedFallbackWidth,
-			baseUrl,
-			signature,
-			quality,
-			format,
+			baseUrl: baseUrl ?? cfg.baseUrl,
+			signature: signature ?? cfg.signature,
+			quality: quality ?? cfg.quality,
+			format: format ?? cfg.format,
 			cacheBuster,
 			processingOptions
 		})
@@ -96,10 +107,10 @@
 		buildImgproxySrcset({
 			source,
 			widths: resolvedWidths,
-			baseUrl,
-			signature,
-			quality,
-			format,
+			baseUrl: baseUrl ?? cfg.baseUrl,
+			signature: signature ?? cfg.signature,
+			quality: quality ?? cfg.quality,
+			format: format ?? cfg.format,
 			cacheBuster,
 			processingOptions
 		})

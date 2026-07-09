@@ -1,5 +1,7 @@
 export { default as ImgproxyImage } from './ImgproxyImage.svelte';
 export { default as ImgOptim } from './ImgproxyImage.svelte';
+export { default as Image } from './ImgproxyImage.svelte';
+export { default as ImgproxyProvider } from './ImgproxyProvider.svelte';
 
 export {
 	DEFAULT_SIZES,
@@ -8,9 +10,17 @@ export {
 	buildImgproxyUrl,
 	configureImgproxy,
 	getImgproxyConfig,
+	getImgproxyConfigContext,
 	pickFallbackWidth,
 	resetImgproxyConfig,
-	resolveImgproxySource
+	resolveImgproxyConfig,
+	resolveImgproxySource,
+	setImgproxyConfigContext
 } from './imgproxy.js';
 
-export type { BuildImgproxyUrlOptions, ImgproxyConfig, ImgproxySourceInput } from './imgproxy.js';
+export type {
+	BuildImgproxyUrlOptions,
+	ImgproxyConfig,
+	ImgproxyConfigOverride,
+	ImgproxySourceInput
+} from './imgproxy.js';

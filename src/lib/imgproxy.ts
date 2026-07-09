@@ -1,12 +1,14 @@
+import { getContext, hasContext, setContext } from 'svelte';
+
 export const DEFAULT_WIDTHS = [320, 640, 960, 1280, 1920] as const;
 export const DEFAULT_SIZES = '(max-width: 1280px) 100vw, 1280px';
 
 export type ImgproxyConfig = {
-	/** Public imgproxy endpoint, e.g. https://images.sandquist.se */
+	/** Public imgproxy endpoint, e.g. https://images.example.com */
 	baseUrl: string;
 
-	/** Default project/key prefix, e.g. blog, portfolio, customer-x */
-	project?: string;
+	/** Default source-key prefix, e.g. blog, uploads, customer-x. */
+	basePath?: string;
 
 	/** imgproxy signature segment. Defaults to unsafe. */
 	signature?: string;
@@ -25,18 +27,38 @@ export type ImgproxyConfig = {
 };
 
 export type ImgproxySourceInput = {
-	/** Image filename/key. If a project is configured, this becomes `${project}/${image}`. */
+	/** Image filename/key. If a basePath is configured, this becomes `${basePath}/${image}`. */
 	image?: string;
 
-	/** Dynamic source string. Relative values can still use the configured project. */
+	/** Dynamic source string. Relative values can still use the configured basePath. */
 	url?: string;
 
-	/** Full object key, used as-is without adding the project prefix. */
+	/** Full object key, used as-is without adding the configured basePath. */
 	objectKey?: string;
 
-	/** Per-image project override. */
-	project?: string;
+	/** Per-image base path override. */
+	basePath?: string;
+
+	/** Set false to bypass the configured or supplied basePath. */
+	useBasePath?: boolean;
 };
+
+/** Configuration accepted by an individual component or helper call. */
+export type ImgproxyConfigOverride = Partial<ImgproxyConfig>;
+
+const IMGPROXY_CONFIG_CONTEXT = Symbol('svelte-imgproxy.config');
+
+/** Sets a reactive configuration getter for descendant Image components. */
+export function setImgproxyConfigContext(getConfig: () => ImgproxyConfigOverride) {
+	setContext(IMGPROXY_CONFIG_CONTEXT, getConfig);
+}
+
+/** Reads the nearest ImgproxyProvider configuration, if there is one. */
+export function getImgproxyConfigContext(): (() => ImgproxyConfigOverride) | undefined {
+	return hasContext(IMGPROXY_CONFIG_CONTEXT)
+		? getContext<() => ImgproxyConfigOverride>(IMGPROXY_CONFIG_CONTEXT)
+		: undefined;
+}
 
 export type BuildImgproxyUrlOptions = {
 	source: string;
@@ -75,11 +97,15 @@ export function resetImgproxyConfig() {
 }
 
 export function resolveImgproxySource(input: ImgproxySourceInput, cfg: ImgproxyConfig = config) {
-	const source = input.objectKey ?? input.url ?? input.image;
+	const suppliedSources = [input.image, input.url, input.objectKey].filter(
+		(source): source is string => Boolean(source)
+	);
 
-	if (!source) {
-		throw new Error('svelte-imgproxy: provide one of `image`, `url`, or `objectKey`.');
+	if (suppliedSources.length !== 1) {
+		throw new Error('svelte-imgproxy: provide exactly one of `image`, `url`, or `objectKey`.');
 	}
+
+	const source = suppliedSources[0];
 
 	const cleanSource = trimLeadingSlash(source);
 
@@ -87,20 +113,38 @@ export function resolveImgproxySource(input: ImgproxySourceInput, cfg: ImgproxyC
 		return cleanSource;
 	}
 
-	const project = input.project ?? cfg.project;
-
-	if (!project) {
+	if (input.useBasePath === false) {
 		return cleanSource;
 	}
 
-	const cleanProject = trimSlashes(project);
+	const basePath = input.basePath ?? cfg.basePath;
 
-	// If the caller already passed a key with this project prefix, do not double-prefix.
-	if (cleanSource === cleanProject || cleanSource.startsWith(`${cleanProject}/`)) {
+	if (!basePath) {
 		return cleanSource;
 	}
 
-	return `${cleanProject}/${cleanSource}`;
+	const cleanBasePath = trimSlashes(basePath);
+
+	// If the caller already passed a key with this base path, do not double-prefix.
+	if (cleanSource === cleanBasePath || cleanSource.startsWith(`${cleanBasePath}/`)) {
+		return cleanSource;
+	}
+
+	return `${cleanBasePath}/${cleanSource}`;
+}
+
+/**
+ * Combines a per-call override with configured defaults. This is useful for
+ * SSR, where module-level configuration could otherwise be shared by requests.
+ */
+export function resolveImgproxyConfig(override: ImgproxyConfigOverride = {}): ImgproxyConfig {
+	return {
+		...config,
+		...override,
+		baseUrl: stripTrailingSlash(override.baseUrl ?? config.baseUrl),
+		widths: override.widths ?? config.widths,
+		sizes: override.sizes ?? config.sizes
+	};
 }
 
 export function buildImgproxyUrl(options: BuildImgproxyUrlOptions) {
